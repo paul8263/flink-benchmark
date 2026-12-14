@@ -69,10 +69,10 @@ java -jar /path/to/benchmark/kafka-datagen-1.2.0.jar -t input -b kafka01:6667,ka
 Your need to run result analyzer to calculate the histogram of latency.
 
 ```shell script
-java -jar /path/to/benchmark/kafka-result-analyzer-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t output
+java -jar /path/to/benchmark/kafka-result-analyzer-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t output -g analyzer --offset earliest --duration 60
 ```
 
-> Flink might need some time to consume all pending records, so you might need run result analyzer several times.
+> Run the analyzer after the Flink job has finished, or use a `--duration` large enough to cover the output. The analyzer reads from `earliest` by default and does not commit offsets, so each run analyzes the result topic from the beginning. Use a unique `-g` group if the group already has committed offsets from an older run.
 >
 > The analyzer's `Throughput` value is an end-to-end estimate. It is only meaningful when datagen and the job run concurrently at a stable rate. Do not use it with a pre-loaded backlog; in that case the value includes the time records spent waiting in Kafka. Use the [Window throughput benchmark](#window-throughput-benchmark) to measure processing capacity.
 
@@ -194,17 +194,43 @@ java -jar kafka-datagen-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t i
 * -b: Kafka bootstrap server
 * -t: Output Kafka topic
 * -g: Kafka consumer group
+* --offset: Offset reset: `earliest` or `latest` (default: `earliest`)
+* --duration: Analysis duration in seconds (default: 60)
 
 Examples:
 
 ```shell script
-java -jar kafka-result-analyzer-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t output -g analyzer
+java -jar kafka-result-analyzer-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t output -g analyzer --offset earliest --duration 60
 ```
 
 # Appendix
 
+## Non-interactive/CI usage
+
+`run.sh` can run without prompts:
+
+```shell
+./run.sh -n datagen
+./run.sh -n benchmark
+./run.sh -n analyzer
+./run.sh -n latency-all
+./run.sh -n window-all
+./run.sh -n cancel [job-id]
+./run.sh -n cleanup
+```
+
+Parameters are read from environment variables, for example:
+
+```shell
+BOOTSTRAP_SERVER=kafka01:6667,kafka02:6667,kafka03:6667 \
+INPUT_TOPIC=input OUTPUT_TOPIC=output PARALLELISM=4 \
+BENCHMARK_TYPE=window ./run.sh -n benchmark
+```
+
+Run `./run.sh --help` for the full list. `cleanup` requires `CONFIRM_CLEANUP=1`.
+
 ## Start benchmark via step-by-step guide
 
 1. Enter `benchmark-dist/target/dist/flink-benchmark/bin`.
-2. Update `benchmark-env.sh` by setting `FLINK_HOME` and `JAVA_HOME`(optional).
-3. Execute `run.sh` and then follow the instruction.
+2. Update `benchmark-env.sh` by setting `FLINK_HOME` and `JAVA_HOME` (optional). Set `KAFKA_HOME` if `kafka-topics.sh` is not on `PATH`.
+3. Execute `run.sh` for the interactive menu, or `run.sh -n <command>` with environment variables for non-interactive/CI use. Run `run.sh --help` for the command list.

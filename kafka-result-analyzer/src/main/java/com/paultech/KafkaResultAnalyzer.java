@@ -41,9 +41,10 @@ public class KafkaResultAnalyzer {
         executorService.shutdown();
 
         logInfo(resultCommandOpt, numberOfAnalyzers);
+        long durationSeconds = resultCommandOpt.getDurationSeconds();
         try {
-            if (!executorService.awaitTermination(1, TimeUnit.MINUTES)) {
-                LOGGER.info("Result analysis completed. Generating report.");
+            if (!executorService.awaitTermination(durationSeconds, TimeUnit.SECONDS)) {
+                LOGGER.info("Result analysis completed after {} seconds. Generating report.", durationSeconds);
                 executorService.shutdownNow();
                 closeAnalyzerGroup(analyzerGroup);
             }
@@ -83,6 +84,8 @@ public class KafkaResultAnalyzer {
         LOGGER.info(" Kafka Topic: {}", resultCommandOpt.getTopic());
         LOGGER.info(" Number of Partitions: {}", numOfPartitions);
         LOGGER.info(" Kafka Group ID: {}", resultCommandOpt.getGroupId());
+        LOGGER.info(" Offset Reset: {}", resultCommandOpt.getOffset());
+        LOGGER.info(" Duration: {}s", resultCommandOpt.getDurationSeconds());
     }
 
     private static void printReport(Snapshot snapshot, Long throughput) {
