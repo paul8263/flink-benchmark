@@ -160,26 +160,26 @@ Each output record is the number of records processed in one processing-time win
 
 ## Flink job command options
 
-* --parallelism: Parallelism for Flink Stream Execution Environment
+* --parallelism: Parallelism for Flink Stream Execution Environment. The Kafka source is capped by the input topic partition count; the `windowAll` operator in the window benchmark always runs with parallelism 1.
 * --input-topic: Kafka topic where Flink reads data
 * --output-topic: Kafka topic where Flink writes data
 * --bootstrap-server: Addresses and ports for kafka brokers
-* --input: Input file path
-* --output: output file path
+* --consumer-group: Kafka consumer group id for the source. Default: `flink-bench`. With `--offset earliest`, the source starts from the earliest offset regardless of committed offsets.
 * --offset: Consume kafka topic from latest offset or earliest offset. Use `earliest` when draining a pre-loaded backlog. Valid options: latest, earliest
-* --windowSize: Window size in seconds
+* --bufferTimeout: Network buffer timeout in milliseconds. If omitted, Flink's default (100 ms) is used. Set `0` for the latency benchmark if you want to minimize buffering delay.
+* --windowSize: Window size in seconds (window benchmark only)
 
 ## Kafka datagen command options
 
-* -b: Kafka bootstrap server
-* -t: Output Kafka topic
-* -a: Kafka acks. Use `all` (or `1`) when pre-loading a backlog; `0` does not wait for broker acknowledgement.
-* -n: Number of threads
-* -i: Message send interval in milliseconds
-* -c: Number of distinct messages sent per interval
-* -p: Kafka data payload type. Can be uuid or 1kb
-* -s: Stop datagen after this many seconds (default: 60 if neither `-s` nor `-m` is set)
-* -m: Stop datagen after sending this many messages
+* -b: Kafka bootstrap server (required)
+* -t: Output Kafka topic (required)
+* -a: Kafka acks (default: 0). Use `all` (or `1`) when pre-loading a backlog; `0` does not wait for broker acknowledgement.
+* -n: Number of sender threads (default: 1)
+* -i: Interval between batches in milliseconds (default: 10). Each batch sends `-c` messages.
+* -c: Number of messages sent per interval (default: 5). Each message is generated independently; timestamps have millisecond resolution.
+* -p: Payload type: `uuid` (36-byte UUID string) or `1kb` (fixed 1024-byte Lorem ipsum string). Default: `uuid`. The `1kb` payload is a constant string, not random data.
+* -s: Stop datagen after this many seconds. Values <= 0 use the default of 60 seconds. Ignored if `-m` is set.
+* -m: Stop datagen after sending this many messages. Takes precedence over `-s`. The count is checked every 100 ms, so the actual count may overshoot slightly.
 * -h: Get help message
 
 Examples:
