@@ -6,7 +6,6 @@ import org.apache.flink.api.common.typeinfo.Types;
 import org.apache.flink.api.java.utils.ParameterTool;
 import org.apache.flink.connector.kafka.sink.KafkaSink;
 import org.apache.flink.connector.kafka.source.KafkaSource;
-import org.apache.flink.shaded.guava30.com.google.common.collect.Iterables;
 import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.functions.windowing.ProcessAllWindowFunction;
@@ -44,7 +43,11 @@ public class WindowThroughput {
             .process(new ProcessAllWindowFunction<String, String, TimeWindow>() {
                 @Override
                 public void process(ProcessAllWindowFunction<String, String, TimeWindow>.Context context, Iterable<String> elements, Collector<String> out) throws Exception {
-                    String elementSize = String.valueOf(Iterables.size(elements));
+                    int size = 0;
+                    for (String element : elements) {
+                        size++;
+                    }
+                    String elementSize = String.valueOf(size);
                     LOGGER.info("Element size: {}", elementSize);
                     out.collect(elementSize);
                 }

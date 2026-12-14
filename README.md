@@ -8,7 +8,7 @@ Paul Zhang
 
 # Environment Requirement
 
-* Flink 1.17.2
+* Flink 1.20.5
 * Hadoop Yarn cluster
 * Kafka 1.x or above
 

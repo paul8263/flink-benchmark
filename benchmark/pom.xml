@@ -27,12 +27,14 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <flink.version>1.17.2</flink.version>
+        <flink.version>1.20.5</flink.version>
+        <!-- The Kafka connector is released independently from Flink since 1.18. -->
+        <flink.connector.kafka.version>3.4.0-1.20</flink.connector.kafka.version>
         <target.java.version>1.8</target.java.version>
         <scala.binary.version>2.12</scala.binary.version>
         <maven.compiler.source>${target.java.version}</maven.compiler.source>
         <maven.compiler.target>${target.java.version}</maven.compiler.target>
-        <log4j.version>2.17.1</log4j.version>
+        <log4j.version>2.24.3</log4j.version>
     </properties>
 
     <dependencies>
@@ -50,16 +52,18 @@
             <version>${flink.version}</version>
             <scope>provided</scope>
         </dependency>
+        <!-- flink-connector-base is 'provided' in the 3.x Kafka connector, so it has to be
+             declared explicitly for compilation. It is bundled in flink-dist at runtime. -->
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-connector-base</artifactId>
+            <version>${flink.version}</version>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.apache.flink</groupId>
             <artifactId>flink-connector-kafka</artifactId>
-            <version>${flink.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.apache.kafka</groupId>
-                    <artifactId>kafka-clients</artifactId>
-                </exclusion>
-            </exclusions>
+            <version>${flink.connector.kafka.version}</version>
         </dependency>
 
         <!-- Add logging framework, to produce console output when running in the IDE. -->
