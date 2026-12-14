@@ -41,17 +41,14 @@ public class KafkaMessageSender implements Runnable {
     }
 
     public long sendMessage() {
-        int messageSent = 0;
         long messagesSentInBytes = 0;
-        String msg = System.currentTimeMillis() + " " + payloadGenerator.generatePayload();
-        String key = String.valueOf(Utils.murmur2(msg.getBytes()));
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Message sent: {} . Thread: {}", msg, Thread.currentThread().getName());
-        }
-        ProducerRecord<String, String> stringStringProducerRecord = new ProducerRecord<>(topic, key, msg);
-        while (messageSent < messageCountPerBatch) {
-            kafkaProducer.send(stringStringProducerRecord);
-            messageSent++;
+        for (long messageSent = 0; messageSent < messageCountPerBatch; messageSent++) {
+            String msg = System.currentTimeMillis() + " " + payloadGenerator.generatePayload();
+            String key = String.valueOf(Utils.murmur2(msg.getBytes()));
+            if (LOGGER.isDebugEnabled()) {
+                LOGGER.debug("Message sent: {} . Thread: {}", msg, Thread.currentThread().getName());
+            }
+            kafkaProducer.send(new ProducerRecord<>(topic, key, msg));
             messagesSentInBytes += payloadGenerator.getPayloadSize();
         }
         return messagesSentInBytes;
