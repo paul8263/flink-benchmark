@@ -72,7 +72,7 @@ Your need to run result analyzer to calculate the histogram of latency.
 java -jar /path/to/benchmark/kafka-result-analyzer-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t output -g analyzer --offset earliest --duration 60
 ```
 
-> Run the analyzer after the Flink job has finished, or use a `--duration` large enough to cover the output. The analyzer reads from `earliest` by default and does not commit offsets, so each run analyzes the result topic from the beginning. Use a unique `-g` group if the group already has committed offsets from an older run.
+> Run the analyzer after the Flink job has finished, or use a `--duration` large enough to cover the output. The analyzer defaults to `latest`; the command above passes `--offset earliest` to read the result topic from the beginning. The analyzer does not commit offsets, so use a unique `-g` group if the group already has committed offsets from an older run.
 >
 > The analyzer's `Throughput` value is an end-to-end estimate. It is only meaningful when datagen and the job run concurrently at a stable rate. Do not use it with a pre-loaded backlog; in that case the value includes the time records spent waiting in Kafka. Use the [Window throughput benchmark](#window-throughput-benchmark) to measure processing capacity.
 
@@ -194,7 +194,7 @@ java -jar kafka-datagen-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t i
 * -b: Kafka bootstrap server
 * -t: Output Kafka topic
 * -g: Kafka consumer group
-* --offset: Offset reset: `earliest` or `latest` (default: `earliest`)
+* --offset: Offset reset: `earliest` or `latest` (default: `latest`)
 * --duration: Analysis duration in seconds (default: 60)
 
 Examples:

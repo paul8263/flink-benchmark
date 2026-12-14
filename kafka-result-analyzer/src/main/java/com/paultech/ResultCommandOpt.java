@@ -20,7 +20,7 @@ public class ResultCommandOpt {
     private String bootstrapServers;
     private String topic;
     private String groupId;
-    private String offset = "earliest";
+    private String offset = "latest";
     private long durationSeconds = 60L;
     private String keyDeserializer = "org.apache.kafka.common.serialization.StringDeserializer";
     private String valueDeserializer = "org.apache.kafka.common.serialization.StringDeserializer";
@@ -87,7 +87,7 @@ public class ResultCommandOpt {
         options.addOption("b", BOOTSTRAP_SERVERS, true, "Bootstrap servers");
         options.addOption("t", TOPIC, true, "Topic");
         options.addOption("g", GROUP_ID, true, "Group ID");
-        options.addOption(null, OFFSET, true, "Offset reset: earliest or latest (default: earliest)");
+        options.addOption(null, OFFSET, true, "Offset reset: earliest or latest (default: latest)");
         options.addOption(null, DURATION, true, "Analysis duration in seconds (default: 60)");
         options.addOption("h", HELP, false, "Get help message");
         return options;
@@ -107,7 +107,7 @@ public class ResultCommandOpt {
             resultCommandOpt.bootstrapServers = commandLine.getOptionValue("bootstrap-servers");
             resultCommandOpt.topic = commandLine.getOptionValue("topic");
             resultCommandOpt.groupId = commandLine.getOptionValue("group-id", "result-analyzer-group");
-            resultCommandOpt.offset = commandLine.getOptionValue(OFFSET, "earliest").toLowerCase();
+            resultCommandOpt.offset = commandLine.getOptionValue(OFFSET, "latest").toLowerCase();
             resultCommandOpt.durationSeconds = Long.parseLong(commandLine.getOptionValue(DURATION, "60"));
         } catch (ParseException | NumberFormatException e) {
             LOGGER.error(e.getMessage());
