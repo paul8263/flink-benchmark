@@ -185,10 +185,10 @@ Each output record is the number of records processed in one processing-time win
 Examples:
 
 ```shell
-java -jar kafka-datasource-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t input -a 0 -n 12
+java -jar kafka-datagen-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t input -a 0 -n 12
 ```
 
-## Kafka latency analyzer command options
+## Kafka result analyzer command options
 
 
 * -b: Kafka bootstrap server
@@ -198,13 +198,13 @@ java -jar kafka-datasource-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -
 Examples:
 
 ```shell script
-java -jar kafka-latency-analyzer-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t output -g analyzer
+java -jar kafka-result-analyzer-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t output -g analyzer
 ```
 
 # Appendix
 
 ## Start benchmark via step-by-step guide
 
-1. Enter `flink-benchmark/benchmark-dist/target/dist/benchmark-dist/bin`.
+1. Enter `benchmark-dist/target/dist/flink-benchmark/bin`.
 2. Update `benchmark-env.sh` by setting `FLINK_HOME` and `JAVA_HOME`(optional).
 3. Execute `run.sh` and then follow the instruction.
