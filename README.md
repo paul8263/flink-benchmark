@@ -78,11 +78,11 @@ java -jar /path/to/benchmark/kafka-result-analyzer-1.2.0.jar -b kafka01:6667,kaf
 
 ## Window throughput benchmark
 
-This benchmark uses `windowAll`, which is a **non-parallel** operator: all input records are shuffled to one subtask, and `ProcessAllWindowFunction` keeps the whole window in memory. As a result:
+This benchmark uses `windowAll`, which is a **non-parallel** operator: all input records are shuffled to one subtask, and the count is computed with an incremental `AggregateFunction` that keeps only a `Long` accumulator per window. As a result:
 
 * `--parallelism` only increases the parallelism of the Kafka source; the window aggregation and the Kafka sink both run on a single subtask.
 * The reported count per window is the throughput of that single window task, not the throughput of the whole cluster.
-* The window contents are buffered in memory. A large window combined with high throughput can cause GC pressure or OOM; reduce `--windowSize` or increase task manager memory if that happens.
+* Because the aggregation is incremental, the window state is a `Long` accumulator per window, not the raw records. Increasing `--windowSize` does not cause full-window buffering.
 
 To measure processing capacity rather than the datagen's input rate, pre-load a backlog and then drain it.
 
@@ -138,7 +138,7 @@ java -jar /path/to/benchmark/kafka-datagen-1.2.0.jar \
 * The job keeps running after the backlog is drained. Stop it manually when the output stops changing.
 * Use a fresh input/output topic for each run. With `--offset earliest`, restarting the job re-reads the whole backlog and produces duplicate window counts.
 
-> **Memory note**: `windowAll` buffers the entire window. For a per-job YARN submission (`-m yarn-cluster`), increase task manager memory with `-Dtaskmanager.memory.process.size=20480m`; reducing `--windowSize` also reduces the buffered data. The `yarn-session -jm ... -tm ...` command applies only when submitting to an existing YARN session, not to `-m yarn-cluster`.
+> **Note**: the count is computed with an incremental `AggregateFunction`, so the window state is only a `Long` accumulator per window; increasing `--windowSize` does not buffer the raw records. The single `windowAll` subtask remains the bottleneck. If you replace the aggregation with a function that needs all elements, then task manager memory and window size matter.
 
 ### 4. Read the result
 
