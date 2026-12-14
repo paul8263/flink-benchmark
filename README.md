@@ -10,7 +10,7 @@ Paul Zhang
 
 * Flink 1.20.5
 * Hadoop Yarn cluster
-* Kafka 1.x or above
+* Kafka 2.2 or above (3.x recommended)
 
 If you have deployed Flink/Kafka with different version, please update Flink/Kafka version properties in `pom.xml` before compilation.
 
@@ -24,6 +24,13 @@ The binary distribution locates in `benchmark-dist/target/dist/flink-benchmark`.
 
 # Run benchmarks
 
+## Data feeding strategy
+
+Latency and throughput need different data feeding strategies:
+
+* **Latency**: start the Flink job first, then run datagen. The job consumes fresh records, so the measured latency is the pipeline latency. Do not pre-load a backlog for this test; otherwise the measured latency includes the time each record waited in Kafka.
+* **Throughput**: pre-load a backlog with datagen, let datagen finish (or stop it), then start the Flink job with `--offset earliest` so it drains the backlog from the beginning. The per-window counts then show the job's processing capacity. If datagen runs concurrently with the job at a fixed rate, the result is the offered load, not the maximum throughput.
+
 ## Latency benchmark
 
 ### 1. Create Kafka topic
@@ -31,15 +38,15 @@ The binary distribution locates in `benchmark-dist/target/dist/flink-benchmark`.
 If the input/output topic already exist, please delete them first.
 
 ```shell
-./kafka-topics.sh --zookeeper manager.bigdata:2181,master.bigdata:2181,worker.bigdata:2181 --delete --topic input
-./kafka-topics.sh --zookeeper manager.bigdata:2181,master.bigdata:2181,worker.bigdata:2181 --delete --topic output
+./kafka-topics.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --delete --if-exists --topic input
+./kafka-topics.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --delete --if-exists --topic output
 ```
 
 Create input/output topic with designated number of partitions.
 ```shell
 # Create topic with designated partitions
-./kafka-topics.sh --create --zookeeper manager.bigdata:2181,master.bigdata:2181,worker.bigdata:2181 --replication-factor 1 --partitions 4 --topic output
-./kafka-topics.sh --create --zookeeper manager.bigdata:2181,master.bigdata:2181,worker.bigdata:2181 --replication-factor 1 --partitions 4 --topic input
+./kafka-topics.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --create --if-not-exists --replication-factor 1 --partitions 4 --topic output
+./kafka-topics.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --create --if-not-exists --replication-factor 1 --partitions 4 --topic input
 ```
 
 ### 2. Start Flink job
@@ -48,6 +55,8 @@ Create input/output topic with designated number of partitions.
 # Latency and Throughput benchmark
 ./bin/flink run -m yarn-cluster -c com.paultech.Latency /path/to/benchmark/benchmark-1.2.0.jar --parallelism 4 --output-topic output --input-topic input --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667
 ```
+
+> Start the job before datagen so it consumes fresh records. Do not pre-load a backlog for the latency test; see [Data feeding strategy](#data-feeding-strategy).
 
 ### 3. Start Kafka datagen
 
@@ -64,41 +73,88 @@ java -jar /path/to/benchmark/kafka-result-analyzer-1.2.0.jar -b kafka01:6667,kaf
 ```
 
 > Flink might need some time to consume all pending records, so you might need run result analyzer several times.
+>
+> The analyzer's `Throughput` value is an end-to-end estimate. It is only meaningful when datagen and the job run concurrently at a stable rate. Do not use it with a pre-loaded backlog; in that case the value includes the time records spent waiting in Kafka. Use the [Window throughput benchmark](#window-throughput-benchmark) to measure processing capacity.
 
 ## Window throughput benchmark
 
-Note: The number of partitions for both input/output Kafka topic should be equal to the number of threads for Kafka datagen and parallelisms for Flink benchmark job.
+This benchmark uses `windowAll`, which is a **non-parallel** operator: all input records are shuffled to one subtask, and `ProcessAllWindowFunction` keeps the whole window in memory. As a result:
 
-Explanations of parameters are listed in [Command options](#command-options)
+* `--parallelism` only increases the parallelism of the Kafka source; the window aggregation and the Kafka sink both run on a single subtask.
+* The reported count per window is the throughput of that single window task, not the throughput of the whole cluster.
+* The window contents are buffered in memory. A large window combined with high throughput can cause GC pressure or OOM; reduce `--windowSize` or increase task manager memory if that happens.
 
-### 1. Start Kafka datagen
+To measure processing capacity rather than the datagen's input rate, pre-load a backlog and then drain it.
 
-```shell
-java -jar /path/to/benchmark/kafka-datagen-1.2.0.jar -t test_topic -b kafka01:6667,kafka02:6667,kafka03:6667 -a 0 -i 10 -n 4 -p uuid
-```
-### 2. Submit Flink Job
+### 1. Create Kafka topics
 
-```shell
-# Benchmark Throughput
-./bin/flink run -m yarn-cluster -c com.paultech.WindowThroughput /path/to/benchmark/benchmark-1.2.0.jar --parallelism 12 --output-topic output --input-topic input --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667
-```
-
-> **Note**: If we start Flink throughput test we should increase the memory size of both job manager and task manager, or use a smaller window size.
-> For example:
-> ```shell
-> ./yarn-session -jm 4096 -tm 20480 -s 1
-> ```
-
-### 3. Get result
-
-
-Data will be collected in 1-minute-window. Use the following command to retrieve the output from output topic:
+Create fresh input/output topics. The input topic partition count determines the maximum source parallelism; the window operator remains single-parallel.
 
 ```shell
-./kafka-console-consumer.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --topic output
+./kafka-topics.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --delete --if-exists --topic input
+./kafka-topics.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --delete --if-exists --topic output
+./kafka-topics.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --create --if-not-exists --replication-factor 1 --partitions 4 --topic input
+./kafka-topics.sh --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 --create --if-not-exists --replication-factor 1 --partitions 4 --topic output
 ```
 
-The output is how many records per minute the Flink is able to process.
+> Topic deletion is asynchronous. If the create step reports that the topic still exists, wait a few seconds and retry, or use fresh topic names.
+
+### 2. Pre-load the input topic (build the backlog)
+
+Run datagen until the backlog is large enough. Use `-m` for a fixed record count or `-s` for a fixed duration, and use `-a all` so the records are persisted before the benchmark starts:
+
+```shell
+java -jar /path/to/benchmark/kafka-datagen-1.2.0.jar \
+  -t input -b kafka01:6667,kafka02:6667,kafka03:6667 \
+  -a all -i 1 -c 100 -n 8 -m 10000000 -p uuid
+```
+
+* Adjust `-i`, `-c`, and `-n` to build the backlog at a rate your Kafka cluster can sustain. Smaller `-i` and larger `-c`/`-n` build it faster.
+* Datagen stops when `-m` is reached (or after `-s` seconds). If neither `-s` nor `-m` is given, it stops after 60 seconds by default.
+* Wait for datagen to finish before starting the Flink job.
+* Size the backlog to keep the job busy for at least 2-3 full windows: `backlog >= expected throughput × windowSize × 3`. If the backlog drains in less than one full window, you are measuring a partial window or the input rate.
+* Use `-p 1kb` instead of `-p uuid` to test with larger records.
+* Verify the stocked record count with `GetOffsetShell`; the sum of the latest offsets is the number of records in the topic (assuming no retention deletion):
+
+```shell
+./kafka-run-class.sh kafka.tools.GetOffsetShell \
+  --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 \
+  --topic input --time -1
+```
+
+### 3. Start the Flink job to drain the backlog
+
+```shell
+./bin/flink run -m yarn-cluster -c com.paultech.WindowThroughput \
+  /path/to/benchmark/benchmark-1.2.0.jar \
+  --parallelism 4 \
+  --input-topic input --output-topic output \
+  --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 \
+  --offset earliest --windowSize 60
+```
+
+* `--offset earliest` is required. With the default `latest`, the job skips the pre-loaded backlog and may process nothing.
+* Set `--parallelism` to the input topic partition count so every source subtask has work; the window and sink subtasks are still 1.
+* The job keeps running after the backlog is drained. Stop it manually when the output stops changing.
+* Use a fresh input/output topic for each run. With `--offset earliest`, restarting the job re-reads the whole backlog and produces duplicate window counts.
+
+> **Memory note**: `windowAll` buffers the entire window. For a per-job YARN submission (`-m yarn-cluster`), increase task manager memory with `-Dtaskmanager.memory.process.size=20480m`; reducing `--windowSize` also reduces the buffered data. The `yarn-session -jm ... -tm ...` command applies only when submitting to an existing YARN session, not to `-m yarn-cluster`.
+
+### 4. Read the result
+
+```shell
+./kafka-console-consumer.sh \
+  --bootstrap-server kafka01:6667,kafka02:6667,kafka03:6667 \
+  --topic output --from-beginning
+```
+
+Each output record is the number of records processed in one processing-time window.
+
+* The first window is partial because of job startup; the last window is partial because the backlog is exhausted. Use the stable, full windows in between.
+* The throughput in records/second is `count / windowSizeInSeconds`.
+* If the count drops to 0, the backlog has been drained.
+* The value is the throughput of the single `windowAll` subtask, not the cluster's parallel throughput.
+* If the input topic has too few partitions or the Kafka broker is the bottleneck, the counts may reflect the source rate instead of the window operator. Make sure the source can feed the single window subtask faster than it can process.
 
 # Command options
 
@@ -110,20 +166,20 @@ The output is how many records per minute the Flink is able to process.
 * --bootstrap-server: Addresses and ports for kafka brokers
 * --input: Input file path
 * --output: output file path
-* --offset: Consume kafka topic from latest offset or earliest offset. Valid options: latest, earliest
-* --windowSize: Window size
+* --offset: Consume kafka topic from latest offset or earliest offset. Use `earliest` when draining a pre-loaded backlog. Valid options: latest, earliest
+* --windowSize: Window size in seconds
 
 ## Kafka datagen command options
 
 * -b: Kafka bootstrap server
 * -t: Output Kafka topic
-* -a: Acks
+* -a: Kafka acks. Use `all` (or `1`) when pre-loading a backlog; `0` does not wait for broker acknowledgement.
 * -n: Number of threads
-* -i: Message send interval
-* -c: Message count per batch
+* -i: Message send interval in milliseconds
+* -c: Number of distinct messages sent per interval
 * -p: Kafka data payload type. Can be uuid or 1kb
-* -s: Stop datagen after time in seconds
-* -m: Stop datagen after message count
+* -s: Stop datagen after this many seconds (default: 60 if neither `-s` nor `-m` is set)
+* -m: Stop datagen after sending this many messages
 * -h: Get help message
 
 Examples:
