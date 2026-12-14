@@ -24,9 +24,9 @@ public class MessageCountStopper implements Stopper {
     public void stop() {
         try {
             long messagesCountAcc = MetricsCollector.getMessagesCountAcc();
-            while (messageCount < messagesCountAcc) {
+            while (messagesCountAcc < messageCount) {
                 LOGGER.info("Number of messages has been sent: {}. Target message count: {}.", messagesCountAcc, messageCount);
-                Thread.sleep(MetricsCollector.METRICS_COLLECTOR_INTERVAL_SEC);
+                Thread.sleep(MetricsCollector.METRICS_COLLECTOR_INTERVAL_MS);
                 messagesCountAcc = MetricsCollector.getMessagesCountAcc();
             }
             LOGGER.info("Number of messages sent has exceeded target message count. Stopping datagen");

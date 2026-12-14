@@ -32,7 +32,7 @@ public class KafkaDataGen {
         logInfo(commandLineOpt);
 
         ScheduledExecutorService metricsExecutorService = Executors.newScheduledThreadPool(1);
-        metricsExecutorService.scheduleWithFixedDelay(new MetricsCollector(kafkaMessageSenders), 0, MetricsCollector.METRICS_COLLECTOR_INTERVAL_SEC, TimeUnit.SECONDS);
+        metricsExecutorService.scheduleWithFixedDelay(new MetricsCollector(kafkaMessageSenders), 0, MetricsCollector.METRICS_COLLECTOR_INTERVAL_MS, TimeUnit.MILLISECONDS);
 
         StopperBuilder.build(commandLineOpt, scheduledExecutorService, metricsExecutorService).stop();
 

@@ -8,12 +8,12 @@ import java.util.List;
 public class MetricsCollector implements Runnable {
     private static final Logger LOGGER = LoggerFactory.getLogger(MetricsCollector.class);
 
-    public static final long METRICS_COLLECTOR_INTERVAL_SEC = 10L;
+    public static final long METRICS_COLLECTOR_INTERVAL_MS = 100L;
 
     private final List<KafkaMessageSender> kafkaMessageSenderList;
 
-    private static long messagesCountAcc = 0L;
-    private static long messagesInBytesAcc = 0L;
+    private static volatile long messagesCountAcc = 0L;
+    private static volatile long messagesInBytesAcc = 0L;
 
     public MetricsCollector(List<KafkaMessageSender> kafkaMessageSenderList) {
         this.kafkaMessageSenderList = kafkaMessageSenderList;
