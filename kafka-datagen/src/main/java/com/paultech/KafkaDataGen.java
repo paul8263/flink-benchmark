@@ -1,13 +1,11 @@
 package com.paultech;
 
 import com.paultech.stopper.StopperBuilder;
-import org.apache.kafka.clients.admin.AdminClient;
-import org.apache.kafka.clients.admin.NewTopic;
-import org.apache.kafka.clients.admin.TopicDescription;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -21,8 +19,6 @@ public class KafkaDataGen {
     public static void main(String[] args) {
         CommandLineOpt commandLineOpt = CommandLineOpt.parseCommandLine(args);
         LOGGER.info(commandLineOpt.toString());
-
-//        createTopic(commandLineOpt);
 
         ScheduledExecutorService scheduledExecutorService = Executors.newScheduledThreadPool(commandLineOpt.getNumberOfThreads());
         List<KafkaMessageSender> kafkaMessageSenders = generateKafkaMessageSenders(commandLineOpt);
@@ -38,26 +34,6 @@ public class KafkaDataGen {
 
         closeKafkaMessageSenders(kafkaMessageSenders);
         LOGGER.info("Data Generator exited");
-    }
-
-    private static void createTopic(CommandLineOpt commandLineOpt) {
-        Properties kafkaProperties = commandLineOpt.buildKafkaProperties();
-        String topic = commandLineOpt.getTopic();
-        try (AdminClient adminClient = AdminClient.create(kafkaProperties)) {
-            Map<String, TopicDescription> topicDescriptionMap = adminClient.describeTopics(Collections.singletonList(topic)).all().get();
-            if (topicDescriptionMap.containsKey(topic)) {
-                LOGGER.info("Topic \"{}\" already exists. Delete it first.", topic);
-                adminClient.deleteTopics(Collections.singletonList(topic)).all().get();
-            }
-            // Make sure the topic has been deleted
-            Thread.sleep(1000);
-            LOGGER.info("Create topic: {} with numOfPartitions: {}", topic, commandLineOpt.getNumberOfThreads());
-            NewTopic newTopic = new NewTopic(topic, commandLineOpt.getNumberOfThreads(), (short) 1);
-            adminClient.createTopics(Collections.singletonList(newTopic)).all().get();
-        } catch (Exception e) {
-            LOGGER.error(e.getMessage());
-            LOGGER.error("Create topic error. Topic name: {}", topic);
-        }
     }
 
     private static List<KafkaMessageSender> generateKafkaMessageSenders(CommandLineOpt commandLineOpt) {

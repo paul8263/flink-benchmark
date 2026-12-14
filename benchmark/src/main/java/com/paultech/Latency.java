@@ -16,7 +16,6 @@ public class Latency {
     private static final Logger LOGGER = LoggerFactory.getLogger(Latency.class);
     public static void main(String[] args) throws Exception {
         StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-//    env.getConfig.setLatencyTrackingInterval(100)
 
         ParameterTool parameterTool = ParameterTool.fromArgs(args);
         LOGGER.info("Parameters: {}", parameterTool.toMap().toString());

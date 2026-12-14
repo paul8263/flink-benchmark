@@ -26,22 +26,17 @@ public class KafkaUtil {
         LOGGER.info("Consumer group: {}", consumerGroup);
         LOGGER.info("Offset: {}", offset);
 
+        OffsetsInitializer startingOffsets = "earliest".equals(offset)
+            ? OffsetsInitializer.earliest()
+            : OffsetsInitializer.latest();
+
         KafkaSourceBuilder<String> builder = KafkaSource.<String>builder()
             .setBootstrapServers(bootstrapServer)
             .setTopics(sourceKafkaTopic)
             .setGroupId(consumerGroup)
-            .setStartingOffsets(OffsetsInitializer.latest())
+            .setStartingOffsets(startingOffsets)
             .setValueOnlyDeserializer(new SimpleStringSchema());
 
-        switch (offset) {
-            case "earliest":
-                builder.setStartingOffsets(OffsetsInitializer.earliest());
-                break;
-            case "latest":
-            default:
-                builder.setStartingOffsets(OffsetsInitializer.latest());
-                break;
-        }
         return builder.build();
     }
 
