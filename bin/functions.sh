@@ -333,7 +333,7 @@ run_kafka_result_analyzer() {
 
   local default_group="result-analyzer-$(date +%s)"
   prompt_var GROUP_ID "Kafka group id (default $default_group): " "$default_group"
-  prompt_var ANALYZER_OFFSET "Offset reset earliest/latest (default earliest): " "earliest"
+  prompt_var ANALYZER_OFFSET "Offset reset earliest/latest (default latest): " "latest"
   prompt_var ANALYZER_DURATION "Analysis duration in seconds (default 60): " "60"
 
   if [[ -z "${BOOTSTRAP_SERVER:-}" || -z "${OUTPUT_TOPIC:-}" ]]; then
