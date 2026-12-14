@@ -44,7 +44,10 @@ public class MessageCountStopper implements Stopper {
             }
 
         } catch (InterruptedException e) {
-            LOGGER.error(e.getMessage());
+            LOGGER.error("Interrupted while waiting for message count target. Stopping datagen.", e);
+            messageSenderExecutorService.shutdownNow();
+            metricsExecutorService.shutdownNow();
+            Thread.currentThread().interrupt();
         }
     }
 }

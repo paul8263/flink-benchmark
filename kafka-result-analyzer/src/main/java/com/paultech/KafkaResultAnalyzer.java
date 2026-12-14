@@ -4,6 +4,7 @@ import com.codahale.metrics.Histogram;
 import com.codahale.metrics.Snapshot;
 import com.codahale.metrics.UniformReservoir;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.PartitionInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,11 +72,17 @@ public class KafkaResultAnalyzer {
     }
 
     private static int getNumberOfAnalyzers(ResultCommandOpt resultCommandOpt) {
-        int numberOfAnalyzer;
         try (KafkaConsumer<String, String> kafkaConsumer = new KafkaConsumer<>(resultCommandOpt.buildKafkaProperties())) {
-            numberOfAnalyzer = kafkaConsumer.partitionsFor(resultCommandOpt.getTopic()).size();
+            List<PartitionInfo> partitions = kafkaConsumer.partitionsFor(resultCommandOpt.getTopic());
+            if (partitions == null || partitions.isEmpty()) {
+                LOGGER.error("Cannot get partitions for topic: {}. Check that the topic exists.", resultCommandOpt.getTopic());
+                return 0;
+            }
+            return partitions.size();
+        } catch (Exception e) {
+            LOGGER.error("Cannot get number of partitions for topic: {}", resultCommandOpt.getTopic(), e);
+            return 0;
         }
-        return numberOfAnalyzer;
     }
 
     private static void logInfo(ResultCommandOpt resultCommandOpt, int numOfPartitions) {

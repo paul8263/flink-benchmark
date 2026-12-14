@@ -1,5 +1,6 @@
 package com.paultech;
 
+import com.paultech.stopper.Stopper;
 import com.paultech.stopper.StopperBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,34 +21,54 @@ public class KafkaDataGen {
         CommandLineOpt commandLineOpt = CommandLineOpt.parseCommandLine(args);
         LOGGER.info(commandLineOpt.toString());
 
-        ScheduledExecutorService scheduledExecutorService = Executors.newScheduledThreadPool(commandLineOpt.getNumberOfThreads());
         List<KafkaMessageSender> kafkaMessageSenders = generateKafkaMessageSenders(commandLineOpt);
-        for (KafkaMessageSender kafkaMessageSender : kafkaMessageSenders) {
-            scheduledExecutorService.scheduleWithFixedDelay(kafkaMessageSender, 0, commandLineOpt.getMessageSendInterval(), TimeUnit.MILLISECONDS);
-        }
-        logInfo(commandLineOpt);
-
+        ScheduledExecutorService scheduledExecutorService = Executors.newScheduledThreadPool(commandLineOpt.getNumberOfThreads());
         ScheduledExecutorService metricsExecutorService = Executors.newScheduledThreadPool(1);
-        metricsExecutorService.scheduleWithFixedDelay(new MetricsCollector(kafkaMessageSenders), 0, MetricsCollector.METRICS_COLLECTOR_INTERVAL_MS, TimeUnit.MILLISECONDS);
 
-        StopperBuilder.build(commandLineOpt, scheduledExecutorService, metricsExecutorService).stop();
+        try {
+            for (KafkaMessageSender kafkaMessageSender : kafkaMessageSenders) {
+                scheduledExecutorService.scheduleWithFixedDelay(kafkaMessageSender, 0, commandLineOpt.getMessageSendInterval(), TimeUnit.MILLISECONDS);
+            }
+            logInfo(commandLineOpt);
 
-        closeKafkaMessageSenders(kafkaMessageSenders);
+            metricsExecutorService.scheduleWithFixedDelay(new MetricsCollector(kafkaMessageSenders), 0, MetricsCollector.METRICS_COLLECTOR_INTERVAL_MS, TimeUnit.MILLISECONDS);
+
+            StopperBuilder.build(commandLineOpt, scheduledExecutorService, metricsExecutorService).stop();
+        } finally {
+            scheduledExecutorService.shutdownNow();
+            metricsExecutorService.shutdownNow();
+            try {
+                scheduledExecutorService.awaitTermination(Stopper.AWAIT_TIME_OUT, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            closeKafkaMessageSenders(kafkaMessageSenders);
+        }
+
         LOGGER.info("Data Generator exited");
     }
 
     private static List<KafkaMessageSender> generateKafkaMessageSenders(CommandLineOpt commandLineOpt) {
         int numberOfThreads = commandLineOpt.getNumberOfThreads();
         List<KafkaMessageSender> kafkaMessageSenderList = new ArrayList<>(numberOfThreads);
-        for (int i = 0; i < numberOfThreads; i++) {
-            kafkaMessageSenderList.add(new KafkaMessageSender(commandLineOpt));
+        try {
+            for (int i = 0; i < numberOfThreads; i++) {
+                kafkaMessageSenderList.add(new KafkaMessageSender(commandLineOpt));
+            }
+            return kafkaMessageSenderList;
+        } catch (RuntimeException e) {
+            closeKafkaMessageSenders(kafkaMessageSenderList);
+            throw e;
         }
-        return kafkaMessageSenderList;
     }
 
     private static void closeKafkaMessageSenders(List<KafkaMessageSender> kafkaMessageSenderList) {
         for (KafkaMessageSender kafkaMessageSender : kafkaMessageSenderList) {
-            kafkaMessageSender.close();
+            try {
+                kafkaMessageSender.close();
+            } catch (Exception e) {
+                LOGGER.error("Failed to close Kafka producer", e);
+            }
         }
     }
 

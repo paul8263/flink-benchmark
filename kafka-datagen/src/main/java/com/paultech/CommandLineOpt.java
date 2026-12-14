@@ -156,14 +156,14 @@ public class CommandLineOpt {
             }
             commandLineOpt.bootstrapServers = commandLine.getOptionValue(BOOTSTRAP_SERVERS);
             commandLineOpt.topic = commandLine.getOptionValue(TOPIC);
-            commandLineOpt.acks = commandLine.getOptionValue(ACKS, "0");
+            commandLineOpt.acks = commandLine.getOptionValue(ACKS, "0").toLowerCase();
             commandLineOpt.numberOfThreads = Integer.parseInt(commandLine.getOptionValue(NUMBER_OF_THREADS, "1"));
             commandLineOpt.messageSendInterval = Long.parseLong(commandLine.getOptionValue(MESSAGE_SEND_INTERVAL, "10"));
             commandLineOpt.payloadType = PayloadType.of(commandLine.getOptionValue(PAYLOAD_TYPE, "uuid"));
             commandLineOpt.messageCountPerBatch = Integer.parseInt(commandLine.getOptionValue(MESSAGE_COUNT_PER_BATCH, "5"));
             commandLineOpt.stopAfterTimeSec = Long.parseLong(commandLine.getOptionValue(STOP_AFTER_TIME_SEC, "-1"));
             commandLineOpt.stopAfterMessageCount = Long.parseLong(commandLine.getOptionValue(STOP_AFTER_MESSAGE_COUNT, "-1"));
-        } catch (ParseException e) {
+        } catch (ParseException | NumberFormatException e) {
             LOGGER.error(e.toString());
             System.exit(-1);
         }
@@ -190,6 +190,28 @@ public class CommandLineOpt {
             LOGGER.error("Messages send interval should be greater than 0. Exit");
             System.exit(-1);
         }
+
+        if (commandLineOpt.numberOfThreads <= 0) {
+            LOGGER.error("Number of threads should be greater than 0. Exit");
+            System.exit(-1);
+        }
+
+        if (commandLineOpt.messageCountPerBatch <= 0) {
+            LOGGER.error("Message count per batch should be greater than 0. Exit");
+            System.exit(-1);
+        }
+
+        if (!isValidAcks(commandLineOpt.acks)) {
+            LOGGER.error("Acks must be one of 0, 1, -1 or all. Exit");
+            System.exit(-1);
+        }
+    }
+
+    private static boolean isValidAcks(String acks) {
+        return "0".equals(acks)
+            || "1".equals(acks)
+            || "-1".equals(acks)
+            || "all".equals(acks);
     }
 
     public Properties buildKafkaProperties() {

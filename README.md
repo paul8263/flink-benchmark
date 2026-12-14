@@ -12,7 +12,7 @@ Paul Zhang
 * Hadoop Yarn cluster
 * Kafka 2.2 or above (3.x recommended)
 
-If you have deployed Flink/Kafka with different version, please update Flink/Kafka version properties in `pom.xml` before compilation.
+If you have deployed a different Flink or Kafka version, update `flink.version` and `flink.connector.kafka.version` in `benchmark/pom.xml`, and `kafka.version` in `kafka-datagen/pom.xml` and `kafka-result-analyzer/pom.xml`, before compilation.
 
 # Compilation
 
@@ -185,7 +185,7 @@ Each output record is the number of records processed in one processing-time win
 Examples:
 
 ```shell
-java -jar kafka-datagen-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t input -a 0 -n 12
+java -jar kafka-datagen-1.2.0.jar -b kafka01:6667,kafka02:6667,kafka03:6667 -t input -a all -n 12
 ```
 
 ## Kafka result analyzer command options
