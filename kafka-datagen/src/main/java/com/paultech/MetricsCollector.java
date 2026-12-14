@@ -9,11 +9,14 @@ public class MetricsCollector implements Runnable {
     private static final Logger LOGGER = LoggerFactory.getLogger(MetricsCollector.class);
 
     public static final long METRICS_COLLECTOR_INTERVAL_MS = 100L;
+    public static final long METRICS_LOG_INTERVAL_MS = 10_000L;
 
     private final List<KafkaMessageSender> kafkaMessageSenderList;
 
     private static volatile long messagesCountAcc = 0L;
     private static volatile long messagesInBytesAcc = 0L;
+
+    private long lastLogTimestamp = 0L;
 
     public MetricsCollector(List<KafkaMessageSender> kafkaMessageSenderList) {
         this.kafkaMessageSenderList = kafkaMessageSenderList;
@@ -38,10 +41,14 @@ public class MetricsCollector implements Runnable {
             messagesInBytesAcc += messagesSendInBytes;
         }
 
-        LOGGER.info("Messages sent in count: {} messages", messagesCountAcc);
-        LOGGER.info("Messages sent in bytes: {} bytes", messagesInBytesAcc);
-
         MetricsCollector.messagesCountAcc = messagesCountAcc;
         MetricsCollector.messagesInBytesAcc = messagesInBytesAcc;
+
+        long now = System.currentTimeMillis();
+        if (now - lastLogTimestamp >= METRICS_LOG_INTERVAL_MS) {
+            LOGGER.info("Messages sent in count: {} messages", messagesCountAcc);
+            LOGGER.info("Messages sent in bytes: {} bytes", messagesInBytesAcc);
+            lastLogTimestamp = now;
+        }
     }
 }
